@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Portal</title>
+  <link rel="stylesheet" href="style1.css">
+</head>
+<body>
+  <header>
+    <div class="logo">🎓 <span>Student Portal</span></div>
+    <nav>
+      <a href="#profile" class="tab">Profile</a>
+      <a href="#upload" class="tab">Upload</a>
+      <a href="#documents" class="tab">My Documents</a>
+      <a href="index.html" onclick="logout()">Logout</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="profile" class="page">
+      <h2>Update your profile</h2>
+      <form>
+        <label>Full name</label>
+        <input type="text" placeholder="Your Name" required>
+
+        <label>Enrollment no.</label>
+        <input type="text" placeholder="IT24OP1024" required>
+
+        <label>Program</label>
+        <input type="text" placeholder="B.Tech IT" required>
+
+        <label>Year</label>
+        <input type="number" placeholder="2" required>
+
+        <label>Email</label>
+        <input type="email" placeholder="you@example.com" required>
+
+        <label>Phone (optional)</label>
+        <input type="text" placeholder="07249452498">
+
+        <button type="submit" class="btn">Save profile</button>
+      </form>
+    </section>
+
+    <section id="upload" class="page">
+      <h2>Upload your document</h2>
+      <form>
+        <label>Title (optional)</label>
+        <input type="text" placeholder="e.g. John Doe HSC Marksheet">
+
+        <label>Category</label>
+        <select>
+          <option>Select a category</option>
+          <option>Government Document</option>
+          <option>Course Certificate</option>
+          <option>Hackathon/Sports Certificate</option>
+          <option>E-Certificate</option>
+          <option>Research Paper</option>
+          <option>Academic/Non-Academic Achievement</option>
+        </select>
+
+        <label>Upload file</label>
+        <div class="file-upload">
+          <p>Drag & drop your file here, or <span class="browse">browse</span></p>
+          <small>PDF, PNG, JPG up to 10MB</small>
+        </div>
+
+        <label>Description (optional)</label>
+        <textarea placeholder="Add any relevant notes..."></textarea>
+
+        <button type="submit" class="btn">Upload</button>
+      </form>
+    </section>
+
+    <section id="documents" class="page">
+      <h2>My Documents</h2>
+      <p>No documents yet.</p>
+      <small>After you upload, your documents will appear here.</small>
+    </section>
+  </main>
+</body>
+</html>
