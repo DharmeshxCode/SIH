@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camera Demo - Fixed Implementation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .video-container.active {
+            display: block;
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .canvas-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .canvas-container.active {
+            display: block;
+        }
+
+        canvas {
+            width: 100%;
+            border-radius: 12px;
+            border: 2px solid #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            min-width: 150px;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .alert.active {
+            display: block;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        .info-box {
+            background: #f9fafb;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .info-box strong {
+            color: #333;
+        }
+
+        .camera-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: #f0f9ff;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #0369a1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📷 Camera Access Demo</h1>
+        <p class="subtitle">Fixed implementation with proper fallback handling</p>
+
+        <div id="alert" class="alert"></div>
+
+        <div id="videoContainer" class="video-container">
+            <video id="video" autoplay playsinline></video>
+        </div>
+
+        <div id="canvasContainer" class="canvas-container">
+            <h3 style="margin-bottom: 10px;">Captured Image:</h3>
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="button-group">
+            <button id="startBtn" class="btn-primary">🎥 Start Camera</button>
+            <button id="captureBtn" class="btn-success" disabled>📸 Capture Photo</button>
+            <button id="switchBtn" class="btn-secondary" disabled>🔄 Switch Camera</button>
+            <button id="stopBtn" class="btn-danger" disabled>⏹️ Stop Camera</button>
+        </div>
+
+        <div id="cameraInfo" class="camera-info" style="display: none;"></div>
+
+        <div class="info-box">
+            <strong>How this works:</strong><br>
+            1. Click "Start Camera" to request camera access<br>
+            2. The code tries multiple fallback strategies if the first attempt fails<br>
+            3. Works on desktop (webcam) and mobile (front/back camera)<br>
+            4. Gracefully handles errors with user-friendly messages
+        </div>
+    </div>
+
+    <script>
+        let currentStream = null;
+        let currentFacingMode = "environment";
+
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const startBtn = document.getElementById('startBtn');
+        const captureBtn = document.getElementById('captureBtn');
+        const switchBtn = document.getElementById('switchBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        
+        const videoContainer = document.getElementById('videoContainer');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const alertBox = document.getElementById('alert');
+        const cameraInfo = document.getElementById('cameraInfo');
+
+        // Show alert message
+        function showAlert(message, type = 'info') {
+            alertBox.textContent = message;
+            alertBox.className = `alert alert-${type} active`;
+            setTimeout(() => {
+                alertBox.classList.remove('active');
+            }, 5000);
+        }
+
+        // Initialize camera with progressive fallback
+        async function initializeCamera(facingMode = "environment") {
+            try {
+                // Check if mediaDevices is supported
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("Camera API not supported in this browser");
+                }
+
+                // Check available devices first
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                
+                if (videoDevices.length === 0) {
+                    throw new Error("No camera devices found on this device");
+                }
+
+                console.log(`Found ${videoDevices.length} camera(s):`, videoDevices);
+                cameraInfo.innerHTML = `<strong>Available cameras:</strong> ${videoDevices.length} device(s) found`;
+                cameraInfo.style.display = 'block';
+
+                let stream = null;
+                
+                // Attempt 1: Try with specified facing mode
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            facingMode: { ideal: facingMode },
+                            width: { ideal: 1920, max: 1920 },
+                            height: { ideal: 1080, max: 1080 }
+                        }
+                    });
+                    console.log(`✅ Using ${facingMode} camera`);
+                    showAlert(`Camera started successfully (${facingMode} camera)`, 'success');
+                } catch (e) {
+                    console.warn(`${facingMode} camera not available, trying opposite:`, e);
+                    
+                    // Attempt 2: Try opposite facing mode
+                    const oppositeFacing = facingMode === "environment" ? "user" : "environment";
+                    try {
+                        stream = await navigator.mediaDevices.getUserMedia({
+                            video: {
+                                facingMode: { ideal: oppositeFacing },
+                                width: { ideal: 1280, max: 1920 },
+                                height: { ideal: 720, max: 1080 }
+                            }
+                        });
+                        currentFacingMode = oppositeFacing;
+                        console.log(`✅ Using ${oppositeFacing} camera`);
+                        showAlert(`Camera started (${oppositeFacing} camera)`, 'success');
+                    } catch (e2) {
+                        console.warn("Specific facing mode not available, trying any camera:", e2);
+                        
+                        // Attempt 3: Any available camera with minimal constraints
+                        stream = await navigator.mediaDevices.getUserMedia({
+                            video: true
+                        });
+                        console.log("✅ Using default camera");
+                        showAlert("Camera started successfully (default camera)", 'success');
+                    }
+                }
+
+                return stream;
+                
+            } catch (error) {
+                console.error("❌ Camera initialization failed:", error);
+                
+                // Provide user-friendly error messages
+                let userMessage = "Unable to access camera. ";
+                
+                if (error.name === "NotFoundError") {
+                    userMessage += "No camera device found on this device.";
+                } else if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+                    userMessage += "Camera permission was denied. Please allow camera access in your browser settings.";
+                } else if (error.name === "NotReadableError") {
+                    userMessage += "Camera is already in use by another application.";
+                } else if (error.name === "OverconstrainedError") {
+                    userMessage += "Camera doesn't support the requested settings.";
+                } else if (error.message) {
+                    userMessage += error.message;
+                } else {
+                    userMessage += "Please check permissions or try a different browser.";
+                }
+                
+                throw new Error(userMessage);
+            }
+        }
+
+        // Start camera
+        async function startCamera() {
+            try {
+                startBtn.disabled = true;
+                showAlert("Requesting camera access...", 'info');
+                
+                currentStream = await initializeCamera(currentFacingMode);
+                
+                video.srcObject = currentStream;
+                await video.play();
+                
+                videoContainer.classList.add('active');
+                captureBtn.disabled = false;
+                switchBtn.disabled = false;
+                stopBtn.disabled = false;
+                startBtn.disabled = true;
+                
+            } catch (error) {
+                showAlert(error.message, 'error');
+                startBtn.disabled = false;
+                console.error("Start camera error:", error);
+            }
+        }
+
+        // Stop camera
+        function stopCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+                video.srcObject = null;
+                videoContainer.classList.remove('active');
+                
+                captureBtn.disabled = true;
+                switchBtn.disabled = true;
+                stopBtn.disabled = true;
+                startBtn.disabled = false;
+                
+                showAlert("Camera stopped", 'info');
+                cameraInfo.style.display = 'none';
+            }
+        }
+
+        // Capture photo
+        function capturePhoto() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            
+            canvasContainer.classList.add('active');
+            showAlert("Photo captured successfully!", 'success');
+            
+            // You can get the image data like this:
+            // const imageDataUrl = canvas.toDataURL('image/jpeg');
+            // console.log("Image data:", imageDataUrl);
+        }
+
+        // Switch camera
+        async function switchCamera() {
+            try {
+                switchBtn.disabled = true;
+                showAlert("Switching camera...", 'info');
+                
+                // Stop current stream
+                if (currentStream) {
+                    currentStream.getTracks().forEach(track => track.stop());
+                }
+                
+                // Switch facing mode
+                currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+                
+                // Start new stream
+                currentStream = await initializeCamera(currentFacingMode);
+                video.srcObject = currentStream;
+                await video.play();
+                
+                switchBtn.disabled = false;
+                
+            } catch (error) {
+                showAlert("Could not switch camera: " + error.message, 'error');
+                switchBtn.disabled = false;
+                console.error("Switch camera error:", error);
+            }
+        }
+
+        // Event listeners
+        startBtn.addEventListener('click', startCamera);
+        stopBtn.addEventListener('click', stopCamera);
+        captureBtn.addEventListener('click', capturePhoto);
+        switchBtn.addEventListener('click', switchCamera);
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>
